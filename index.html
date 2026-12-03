@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <!-- Basic page setup: character set, mobile scaling, and the browser-tab title -->
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lights Out, Same Winner?</title>
+
+  <!-- Google Fonts: JetBrains Mono for numbers, Titillium Web as a backup body font.
+       "preconnect" tells the browser to open a connection early so fonts arrive faster. -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Titillium+Web:wght@400;600;700&display=swap" rel="stylesheet">
+
+  <!-- Our own styles -->
+  <link rel="stylesheet" href="style.css">
+  <!-- Start the page in "intro" mode: only the start lights show and scrolling is locked
+       until the lights go out (script.js removes the class). This runs in the <head> so the
+       rest of the page never flashes on screen first. The setTimeout is a safety net: if
+       script.js fails to load, the page unlocks itself after 10 seconds. -->
+  <script>
+    document.documentElement.classList.add("is-intro");
+    setTimeout(() => { if (!window.introStarted) document.documentElement.classList.remove("is-intro"); }, 10000);
+  </script>
+</head>
+<body>
+
+  <!-- A hidden SVG "sprite": a placeholder head-and-shoulders silhouette, drawn once here
+       as a <symbol> and reused in every race box with <svg><use href="#person"/></svg>.
+       fill="currentColor" means it takes the text colour of the box it sits in. -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <!-- An F1-style slick tyre (generic: no brand names or logos). Drawn once, reused for each season.
+         The sidewall stripe uses currentColor, so CSS picks its colour (like a tyre compound marking). -->
+    <symbol id="tyre" viewBox="0 0 200 200">
+      <circle cx="100" cy="100" r="82" fill="#121216"/>                                   <!-- rubber -->
+      <circle cx="100" cy="100" r="81" fill="none" stroke="#000" stroke-width="2"/>       <!-- outer edge -->
+      <path d="M38 64 A72 72 0 0 1 100 28" fill="none" stroke="#fff" stroke-opacity=".14"
+            stroke-width="6" stroke-linecap="round"/>                                        <!-- shine on the tread -->
+      <circle cx="100" cy="100" r="70" fill="none" stroke="#1f1f26" stroke-width="10"/>   <!-- sidewall -->
+      <circle cx="100" cy="100" r="66" fill="none" stroke="currentColor" stroke-width="6"
+              stroke-dasharray="34 8" pathLength="210"/>                                     <!-- compound stripe, in segments -->
+      <circle cx="100" cy="100" r="56" fill="#3a3a44"/>                                   <!-- rim edge -->
+      <circle cx="100" cy="100" r="50" fill="#24242c"/>                                   <!-- wheel cover -->
+      <circle cx="100" cy="100" r="50" fill="none" stroke="#4a4a56" stroke-width="2"/>
+      <g stroke="#30303a" stroke-width="3">                                                <!-- faint spokes under the cover -->
+        <line x1="100" y1="54" x2="100" y2="72"/><line x1="100" y1="128" x2="100" y2="146"/>
+        <line x1="54" y1="100" x2="72" y2="100"/><line x1="128" y1="100" x2="146" y2="100"/>
+      </g>
+    </symbol>
+    <symbol id="person" viewBox="0 0 24 24">
+      <circle cx="12" cy="8.5" r="4.5" fill="currentColor"/>
+      <path d="M3 23 C3 17 7 14.5 12 14.5 S21 17 21 23 Z" fill="currentColor"/>
+    </symbol>
+  </svg>
+
+  <!-- ============ NAVIGATION + RACE TRACK ============
+       A thin race track runs under the five nav items. Each item has a
+       "stop" on the track, and a little car drives between stops as you scroll.
+       Sections that aren't built yet are plain text (not links) and look faded. -->
+  <header class="topbar">
+    <div class="track-nav">
+
+      <!-- The track itself: decoration only, so screen readers skip it -->
+      <div class="track" aria-hidden="true">
+        <span class="stop"></span><span class="stop"></span><span class="stop"></span>
+        <span class="stop"></span><span class="stop"></span>
+
+        <!-- The car: an original top-down F1 car drawn as an SVG (vector) graphic.
+             It points right. viewBox sets the drawing's own coordinate grid (64 x 28). -->
+        <svg class="car" id="car" viewBox="0 0 64 28" width="62" height="27">
+          <!-- tyres -->
+          <rect x="8"  y="1"  width="11" height="6" rx="2" fill="#15151e"/>
+          <rect x="8"  y="21" width="11" height="6" rx="2" fill="#15151e"/>
+          <rect x="42" y="2"  width="9"  height="5" rx="2" fill="#15151e"/>
+          <rect x="42" y="21" width="9"  height="5" rx="2" fill="#15151e"/>
+          <!-- rear wing -->
+          <rect x="1" y="5" width="5" height="18" rx="1" fill="#15151e"/>
+          <!-- body, nose and sidepods -->
+          <path d="M6 11 L20 9 L30 8 L50 11 L62 13 L62 15 L50 17 L30 20 L20 19 L6 17 Z" fill="#e10600"/>
+          <!-- front wing -->
+          <rect x="56" y="4" width="4" height="20" rx="1" fill="#15151e"/>
+          <!-- cockpit and halo -->
+          <ellipse cx="33" cy="14" rx="5" ry="3" fill="#15151e"/>
+          <path d="M29 14 Q33 9 38 14" stroke="#ffffff" stroke-width="1.4" fill="none"/>
+          <!-- racing stripe -->
+          <rect x="40" y="13" width="16" height="2" fill="#ffffff"/>
+        </svg>
+      </div>
+
+      <nav class="nav" aria-label="Sections">
+        <a href="#hero" class="is-active" aria-current="location">Start</a>
+        <a href="#formation">Formation lap</a>
+        <a href="#briefing">Briefing</a>
+        <a href="#longrun">Long run</a>
+        <a href="#verdict">Verdict</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+
+    <!-- ============ SECTION 1: LIGHTS OUT (HERO) ============
+         Lights on the right at the top; title and intro text below, aligned left. -->
+    <section id="hero" class="hero" data-stop="0">
+
+      <!-- The start lights, drawn flat (2D) with plain CSS shapes.
+           role="img" + aria-label describe the whole gantry to screen readers as one picture. -->
+      <div class="lights">
+        <div class="gantry" id="gantry" role="img" aria-label="Five red start lights">
+          <span class="pod"><span class="bulb"></span><span class="bulb"></span></span>
+          <span class="pod"><span class="bulb"></span><span class="bulb"></span></span>
+          <span class="pod"><span class="bulb"></span><span class="bulb"></span></span>
+          <span class="pod"><span class="bulb"></span><span class="bulb"></span></span>
+          <span class="pod"><span class="bulb"></span><span class="bulb"></span></span>
+        </div>
+
+        <!-- A small row under the lights: the countdown / status message. aria-live="polite" makes screen readers read the message out whenever it changes. -->
+        <div class="lights-foot">
+          <p class="reaction" id="reaction" aria-live="polite"></p>
+        </div>
+      </div>
+
+      <!-- The giant title. It is one <h1>, split into two parts for styling. -->
+      <h1 class="hero-title">
+        <span class="title-big">Lights out,</span>
+        <span class="title-small">same winner?</span>
+      </h1>
+
+      <!-- Intro text -->
+      <div class="intro">
+        <p>
+          Every Formula 1 season promises speed, chaos and drama. And yet, some years,
+          the winner feels decided before the lights even go out. This is a data story
+          about 36 seasons of race results and one simple question.
+        </p>
+        <p class="intro-small">Is F1 getting more predictable, or does it just feel that way?</p>
+      </div>
+    </section>
+
+
+    <!-- ============ SECTION 2: FORMATION LAP (HOOK) ============
+         A full-width red band. Inside: heading, then the quiz (left) beside a
+         team radio panel (right), then the answer, which opens below both. -->
+    <section id="formation" class="formation" data-stop="1">
+      <div class="wrap">
+
+        <div class="section-head">
+          <h2 class="section-title">Formation lap</h2>
+          <p class="lead">One warm-up question before the real data. No pressure. Well, some pressure.</p>
+        </div>
+
+        <div class="formation-grid">
+
+          <!-- The guessing card. It is a <form> so pressing Enter also submits the guess. -->
+          <form class="card quiz" id="quiz">
+            <label class="q" for="guess">
+              The 2023 season had 22 Grands Prix. How many did the eventual champion win?
+            </label>
+
+            <!-- <output> shows the slider's current value in big numbers -->
+            <div class="dial">
+              <output id="guessOut" for="guess">11</output>
+              <span class="dial-of">/ 22</span>
+            </div>
+
+            <input type="range" id="guess" min="0" max="22" value="11" step="1">
+
+            <button class="btn btn-red" id="lockIn" type="submit">Lock it in</button>
+          </form>
+
+          <!-- Team radio panel, laid out like a broadcast radio graphic:
+               big two-line title, sound bars on a line, then the message, right-aligned.
+               The message is invented for this site and not a real driver's quote.
+               script.js swaps the message once a guess is locked in. -->
+          <figure class="radio-panel">
+            <!-- An <h3>: it's a sub-heading inside the "Formation lap" section (which is the <h2>) -->
+            <h3 class="radio-head">
+              <span class="rh-1">Team</span>
+              <span class="rh-2">Radio</span>
+            </h3>
+
+            <!-- Sound bars. Empty spans; CSS gives each a height and animates it. -->
+            <div class="wave" aria-hidden="true">
+              <span></span><span></span><span></span><span></span><span></span><span></span>
+              <span></span><span></span><span></span><span></span><span></span><span></span>
+              <span></span><span></span><span></span><span></span><span></span><span></span>
+              <span></span><span></span><span></span><span></span><span></span><span></span>
+              <span></span><span></span><span></span><span></span>
+            </div>
+
+            <blockquote class="radio-quote">
+              <p id="radioQuote">"P1 again? Copy. We'll let the trophy engraver know."</p>
+              <footer id="radioWho">Race engineer, most Sundays in 2023</footer>
+            </blockquote>
+          </figure>
+
+          <!-- The answer card. "hidden" keeps it invisible until a guess is locked in.
+               It spans the full width, under the quiz and the radio panel. -->
+          <div class="card reveal" id="reveal" hidden>
+            <div class="verdict">
+              <p class="big-score"><span id="realWins">0</span><span class="of">/22</span></p>
+              <div>
+                <p class="verdict-title" id="verdictTitle"></p>
+                <p class="verdict-text" id="verdictText"></p>
+              </div>
+            </div>
+
+            <!-- The punchline sits above the race boxes, so it frames what you're about to see -->
+            <p class="kicker" id="kicker"></p>
+
+            <!-- The key numbers, in one row, worked out from data/season-2023.json -->
+            <div class="stat-row">
+              <div class="corner-stat"><b id="statChamp">19</b><span id="statChampLabel">Wins for the champion</span></div>
+              <div class="corner-stat"><b id="statOthers">3</b><span>Wins for everyone else</span></div>
+              <div class="corner-stat"><b id="statPct">86%</b><span>Predictability score</span></div>
+              <div class="corner-stat"><b id="statRaces">22</b><span>Grands Prix</span></div>
+            </div>
+
+            <!-- RACE BOXES: the season as a row of cards, one per race, in team colours
+                 with a photo slot for each winner. script.js fills this list. -->
+            <p class="grid-label">Race by race</p>
+            <ol class="race-grid" id="raceGrid" aria-label="Winner of each 2023 race"></ol>
+          </div>
+
+          <!-- Only shown if the data file fails to load -->
+          <p class="error" id="dataError" hidden>
+            Couldn't load the race data. If you opened index.html straight from your
+            computer, run it through a local server (for example VS Code's Live Server).
+          </p>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ============ SECTION 3: DRIVER'S BRIEFING (CONTEXT) ============
+         Explains the method in about 30 seconds: the score and its formula, two example
+         seasons drawn as tyres, and three rules. Black background. -->
+    <section id="briefing" class="briefing" data-stop="2">
+      <div class="wrap">
+
+        <div class="section-head">
+          <h2 class="section-title">Driver's briefing</h2>
+          <p class="lead">Thirty seconds of method before the real data. No engineering degree required.</p>
+        </div>
+
+        <!-- Part 1: the score. Heading and words first, then the maths underneath:
+             big numbers, then the formula and the rounding note as small meta text. -->
+        <div class="brief-block">
+          <!-- Heading on the left, text on the right, top-aligned, under a thin red line -->
+          <div class="brief-head">
+            <h3 class="brief-title">The predictability score</h3>
+            <p class="brief-text">
+              Every season gets one number: the share of its Grands Prix won by that year's world champion.
+              A high score means one driver ran away with it. A low score means the wins were spread around.
+            </p>
+          </div>
+
+          <!-- The sum: each number with its meaning directly underneath.
+               Every term is a little column (number on top, label below); the operators
+               sit between them, lined up with the numbers. -->
+          <div class="math">
+            <div class="formula" role="img"
+                 aria-label="Champion's race wins, 19, divided by races in the season, 22, times 100, equals a predictability score of 86 percent">
+              <div class="f-term"><span class="num">19</span><span class="f-label">Champion's race wins</span></div>
+              <span class="op" aria-hidden="true">÷</span>
+              <div class="f-term"><span class="num">22</span><span class="f-label">Races in the season</span></div>
+              <span class="op" aria-hidden="true">×</span>
+              <div class="f-term"><span class="num">100</span><span class="f-label">Makes it a percent</span></div>
+              <span class="op" aria-hidden="true">=</span>
+              <div class="f-term"><span class="num result">86%</span><span class="f-label">Predictability score</span></div>
+            </div>
+            <p class="brief-small">2023 · Rounded to the nearest whole percent.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- SCROLL-OVER, in the style of The Pudding:
+             .tyre-pin     the tyre comparison. position: sticky pins it like a background.
+             .card-track   the orange radio card, on a higher layer (z-index). It scrolls up
+                           OVER the pinned tyres, the way The Pudding's text cards do.
+             .handoff-spacer  one more screen of room, so the tyres stay pinned while the
+                           Long Run section slides up over them (it has a negative top margin). -->
+      <div class="tyre-pin wrap" id="tyrePin">
+        <!-- Part 2: two example seasons, each drawn as a tyre (SVG).
+             The ring around each tyre fills to that season's score. Side by side, stacked on phones. -->
+        <div class="brief-block">
+          <!-- Heading on the left, text on the right, top-aligned, under a thin red line -->
+          <div class="brief-head">
+            <h3 class="brief-title">Two seasons for scale</h3>
+            <p class="brief-text">
+              2012 and 2023 sit at opposite ends. In 2012, seven different drivers won the first seven races,
+              and the champion, Sebastian Vettel, won just 5 of 20. In 2023, Max Verstappen won 19 of 22.
+            </p>
+          </div>
+
+          <div class="tyres">
+            <figure class="tyre" style="--at: 25">
+              <!-- viewBox 0 0 200 200: the drawing's own grid, centred on (100, 100).
+                   pathLength="100" lets us measure the ring in percent: a dash of 25 out of 100. -->
+              <svg viewBox="0 0 200 200" role="img" aria-label="2012: 5 of 20 races, 25 percent">
+                <circle class="ring-track" cx="100" cy="100" r="92" pathLength="100"/>
+                <circle class="ring-fill"  cx="100" cy="100" r="92" pathLength="100" stroke-dasharray="25 100"/>
+                <use class="tyre-wheel" href="#tyre"/>
+                <!-- Slot for a real tyre image (images/tyres/tyre.svg). Empty until script.js finds the file. -->
+                <image class="tyre-img" x="14" y="14" width="172" height="172"/>
+                <circle class="pct-bg" cx="100" cy="100" r="34"/>
+                <text class="tyre-pct" x="100" y="100">25%</text>
+              </svg>
+              <figcaption>
+                <b>2012</b>
+                <span>5 of 20 races</span>
+              </figcaption>
+            </figure>
+            <figure class="tyre" style="--at: 86">
+              <!-- viewBox 0 0 200 200: the drawing's own grid, centred on (100, 100).
+                   pathLength="100" lets us measure the ring in percent: a dash of 86 out of 100. -->
+              <svg viewBox="0 0 200 200" role="img" aria-label="2023: 19 of 22 races, 86 percent">
+                <circle class="ring-track" cx="100" cy="100" r="92" pathLength="100"/>
+                <circle class="ring-fill"  cx="100" cy="100" r="92" pathLength="100" stroke-dasharray="86 100"/>
+                <use class="tyre-wheel" href="#tyre"/>
+                <!-- Slot for a real tyre image (images/tyres/tyre.svg). Empty until script.js finds the file. -->
+                <image class="tyre-img" x="14" y="14" width="172" height="172"/>
+                <circle class="pct-bg" cx="100" cy="100" r="34"/>
+                <text class="tyre-pct" x="100" y="100">86%</text>
+              </svg>
+              <figcaption>
+                <b>2023</b>
+                <span>19 of 22 races</span>
+              </figcaption>
+            </figure>
+          </div>
+        </div>
+      </div>
+      <div class="card-track">
+        <!-- Team radio sign-off: the same vertical card as the one in Formation Lap
+             (title, sound bars, message), reusing its .radio-panel styles. -->
+        <figure class="radio-panel radio-signoff">
+          <h3 class="radio-head">
+            <span class="rh-1">Team</span>
+            <span class="rh-2">Radio</span>
+          </h3>
+          <div class="wave" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+          <blockquote class="radio-quote">
+            <p>"Understood. Briefing done. Let's go racing."</p>
+            <footer>Race engineer, before lights out</footer>
+          </blockquote>
+        </figure>
+      </div>
+      <div class="handoff-spacer" aria-hidden="true"></div>
+    </section>
+
+    <!-- ============ SECTION 4: THE LONG RUN (MAIN CHART) ============
+         36 seasons as one radial chart (SVG): the champion's share of races won.
+         White background. Data: data/champions-1990-2025.json (from the Jolpica F1 API). -->
+    <section id="longrun" class="longrun" data-stop="3">
+      <div class="wrap">
+
+        <div class="section-head">
+          <h2 class="section-title">The long run</h2>
+          <p class="lead">36 seasons, seven rule eras. Scroll through them one at a time.</p>
+        </div>
+
+        <!-- Heading row: the finding on the left, how to read the chart on the right -->
+        <div class="brief-head">
+          <h3 class="brief-title">Dominance comes in waves</h3>
+          <p class="brief-text">
+            The score climbs while one team has the car figured out, then falls away. Big rule changes
+            reshuffle the order: 2009 crowned Brawn, 2014 started Mercedes' run and 2022 started Red Bull's.
+            Scroll on to go round the ring one era at a time, then pick any season yourself.
+          </p>
+        </div>
+
+        <!-- DOT RING + STEPS (sticky scroll, like the Last Lap chart, but with the chart on the LEFT).
+             The dot ring (drawn by script.js) stays pinned while the step cards scroll past it:
+               - one dot per season, grouped by rule era, with a gap between eras
+               - dot size = predictability score; one ring around it = half the races or more,
+                 two rings = 65% or more
+             Steps: an intro, one step per era (the ring highlights that era), then "Your turn",
+             where the season card and the By year / By era switch appear. -->
+        <div class="lr-scrolly">
+          <figure class="lr-graphic">
+            <div class="season-ring">
+              <svg id="seasonRing" viewBox="-40 -40 720 720" role="group"
+                   aria-label="Every season from 1990 to 2025 as a dot, grouped by rule era. Bigger dots mean the champion won a larger share of races. Each season is a button; select one to see its details."></svg>
+            </div>
+            <!-- How to read it: always visible under the pinned ring -->
+            <figcaption class="lr-howto">
+              <b>How to read it:</b> each dot is one season, grouped by rule era, clockwise from 1990 at the top.
+              The bigger the dot, the larger the share of races its champion won. One ring means half or more,
+              two rings mean 65% or more.
+            </figcaption>
+          </figure>
+
+          <div class="lr-steps">
+            <div class="lr-step" data-era="0">
+              <p class="step-kicker">Era 1 · 1990 to 1994</p>
+              <h3 class="step-title">3.5-litre engines</h3>
+              <p>Senna, Mansell, Prost and Schumacher shared the five titles. No champion won more than
+                 9 of 16 races (Mansell, 1992), and the era averages <strong>46%</strong>.</p>
+            </div>
+            <div class="lr-step" data-era="1">
+              <p class="step-kicker">Era 2 · 1995 to 2005</p>
+              <h3 class="step-title">3.0-litre engines</h3>
+              <p>The longest era here holds Schumacher's Ferrari peak: 13 wins from 18 races in 2004 (72%).
+                 It also holds Häkkinen's 1999 title with just 5 wins, so the era averages <strong>49%</strong>.</p>
+            </div>
+            <div class="lr-step" data-era="2">
+              <p class="step-kicker">Era 3 · 2006 to 2008</p>
+              <h3 class="step-title">2.4-litre V8s</h3>
+              <p>The least predictable era in our data, at <strong>34%</strong>. Alonso, Räikkönen and Hamilton
+                 each took a title, and Hamilton did it in 2008 with only 5 of 18 races.</p>
+            </div>
+            <div class="lr-step" data-era="3">
+              <p class="step-kicker">Era 4 · 2009 to 2013</p>
+              <h3 class="step-title">Aero reset</h3>
+              <p>Brawn won in 2009, then Vettel's Red Bull took four straight titles. His share jumped from 25%
+                 in 2012 to 68% in 2013, the biggest one-year rise in the chart. Era average: <strong>43%</strong>.</p>
+            </div>
+            <div class="lr-step" data-era="4">
+              <p class="step-kicker">Era 5 · 2014 to 2016</p>
+              <h3 class="step-title">Hybrid engines</h3>
+              <p>Mercedes won all three titles. Hamilton and Rosberg split the wins between them, so the scores
+                 stay between 43% and 58%, an era average of <strong>51%</strong>.</p>
+            </div>
+            <div class="lr-step" data-era="5">
+              <p class="step-kicker">Era 6 · 2017 to 2021</p>
+              <h3 class="step-title">Wider cars</h3>
+              <p>Hamilton and Mercedes kept winning, peaking at 11 of 17 races in 2020 (65%). Verstappen then took
+                 the 2021 title with 10 wins, and the era averages <strong>52%</strong>.</p>
+            </div>
+            <div class="lr-step" data-era="6">
+              <p class="step-kicker">Era 7 · 2022 to 2025</p>
+              <h3 class="step-title">Ground effect</h3>
+              <p>The most predictable era, at <strong>55%</strong>. Verstappen's 19 of 22 in 2023 is the biggest dot
+                 on the ring, but 2024 and 2025 shrink to 38% and 29%.</p>
+            </div>
+
+            <!-- Last step: the reader explores. The card and switch from the original design live here. -->
+            <div class="lr-step lr-explore" data-era="all" id="lrExplore">
+              <h3 class="step-title">Your turn</h3>
+              <p class="lr-explore-text">Pick a year below or click a dot, or click an era's name around the ring to go back to its story.</p>
+              <div class="yc-col">
+              <aside class="year-card" id="yearCard" aria-live="polite">
+                <!-- Photo slot for the champion's headshot (images/drivers/CODE.png, e.g. SEN.png).
+                     Shows a silhouette until the photo file exists. -->
+                <!-- The card is horizontal: two columns side by side (flexbox).
+                     Left: photo, season and score. Right: the details list. -->
+                <div class="yc-main">
+                  <div class="yc-top">
+                    <span class="face yc-face" id="ycFace">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#person"/></svg>
+                    </span>
+                    <div>
+                      <p class="yc-label" id="ycTopLabel">Season</p>
+                      <p class="yc-year" id="ycYear">1990</p>
+                    </div>
+                  </div>
+                  <p class="yc-score-label" id="ycScoreLabel">Predictability score</p>
+                  <p class="yc-score" id="ycScore">38%</p>
+                  <!-- A small bar: how full = the score -->
+                  <div class="yc-meter" aria-hidden="true"><span id="ycMeter"></span></div>
+                </div>
+                <div class="yc-details">
+                  <dl class="yc-list">
+                    <div><dt id="ycL1">Champion</dt><dd id="ycDriver">Ayrton Senna</dd></div>
+                    <div><dt id="ycL2">Constructor</dt><dd id="ycTeam">McLaren</dd></div>
+                    <div><dt id="ycL3">Races won</dt><dd id="ycWins">6 of 16</dd></div>
+                    <div><dt id="ycL4">Era</dt><dd id="ycEra">3.5-litre engines (1990 to 1994)</dd></div>
+                  </dl>
+                  <p class="yc-hint" id="ycHint">Click any year on the ring to see that season.</p>
+                </div>
+              </aside>
+              </div>
+              <!-- YEAR PICKER: one small button per season, filled in by script.js -->
+              <div class="year-picker" id="yearPicker" role="group" aria-label="Pick a season"></div>
+              <!-- Phone only: on a phone this panel covers the ring, so the era names can't be tapped.
+                   These buttons do the same thing: jump back to that era's story. Filled in by script.js. -->
+              <div class="era-picker" id="eraPicker" role="group" aria-label="Go back to an era"></div>
+              <!-- Phone-only controls (CSS hides them on desktop): step through the seasons -->
+              <div class="ring-controls" role="group" aria-label="Step through the seasons">
+                <button type="button" id="ringPrev" aria-label="Previous season">&lsaquo; Prev</button>
+                <button type="button" id="ringPlay" class="rc-play">Pause</button>
+                <button type="button" id="ringNext" aria-label="Next season">Next &rsaquo;</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Key numbers, worked out by script.js from the same data -->
+        <div class="stat-row longrun-stats">
+          <div class="corner-stat"><b id="lrMax">86%</b><span id="lrMaxLabel">Most predictable season</span></div>
+          <div class="corner-stat"><b id="lrMin">25%</b><span id="lrMinLabel">Least predictable season</span></div>
+          <div class="corner-stat"><b id="lrAvg">48%</b><span>Average over 36 seasons</span></div>
+          <div class="corner-stat"><b id="lrHalf">18</b><span>Seasons where the champion won half the races or more</span></div>
+        </div>
+
+        <p class="error" id="lrError" hidden>
+          Couldn't load the season data. If you opened index.html straight from your
+          computer, run it through a local server (for example VS Code's Live Server).
+        </p>
+
+      </div>
+    </section>
+
+    <!-- ============ SECTION 5: LAST LAP (VERDICT) ============
+         Answers the question with the decade averages (a Chart.js bar chart),
+         then signs off with a team radio card. Red background. The chequered flag
+         comes after this section and fills the screen at the very end of the page. -->
+    <section id="verdict" class="verdict-section" data-stop="4">
+      <div class="wrap">
+
+        <div class="section-head">
+          <h2 class="section-title">Last lap</h2>
+          <p class="lead">So, is Formula 1 getting more predictable?</p>
+        </div>
+
+        <p class="answer">A bit. For now.</p>
+
+        <!-- SCROLLYTELLING (sticky scroll), in the style of The Pudding.
+             Two parts sit side by side on desktop:
+               .scrolly-graphic  the chart. position: sticky keeps it pinned on screen.
+               .scrolly-steps    the text, split into steps that scroll past the chart.
+             Each step has a data-step number. When a step reaches the middle of the screen,
+             script.js changes the chart to match it (highlights a bar, shrinks one,
+             switches to single seasons...). On phones the steps scroll OVER the pinned chart. -->
+        <div class="scrolly">
+          <div class="scrolly-graphic">
+            <figure class="card decade-card">
+              <h3 class="decade-title" id="decadeTitle">Average predictability score, by decade</h3>
+              <div class="decade-box">
+                <canvas id="decadeChart" role="img"
+                        aria-label="Bar chart of the predictability score. It changes as you scroll through the verdict: first by decade, then season by season for 2020 to 2025."></canvas>
+              </div>
+              <figcaption class="chart-source">The dashed line is the 36-season average (48%).</figcaption>
+            </figure>
+          </div>
+
+          <div class="scrolly-steps">
+            <div class="step" data-step="0">
+              <h3 class="step-title">The verdict</h3>
+              <p>Start with the decades: each bar averages every season's score in that decade, from Senna's
+                 McLaren in 1990 to Norris's McLaren in 2025. The dashed line is the 36-season average, where
+                 champions won 48% of the races.</p>
+            </div>
+            <div class="step" data-step="1">
+              <p>The 1990s and 2000s sit just under the line, at 46% and 45%. The 2000s had dominant spells,
+                 like Schumacher winning 13 of 18 races for Ferrari in 2004, but close seasons such as
+                 2008 (28%) pulled the average back down.</p>
+            </div>
+            <div class="step" data-step="2">
+              <p>The 2010s edge just above the line, at 48%. Red Bull and Mercedes won every title of the
+                 decade, but the champion's share still swung from 25% in 2012 to 68% in 2013.</p>
+            </div>
+            <div class="step" data-step="3">
+              <p>The 2020s are the most predictable decade in our data: champions have won
+                 <strong>55%</strong> of races on average. Verstappen's 15 wins in 2022 and 19 in 2023 pull
+                 the whole decade up.</p>
+            </div>
+            <div class="step" data-step="4">
+              <p>But one season does most of the lifting. Take out 2023 and the 2020s drop to about
+                 <strong>49%</strong>, right back beside the long-run average.</p>
+            </div>
+            <div class="step" data-step="5">
+              <p>Zoom in season by season and the trend flips: 2024 scored 38%. In 2025 Lando Norris took
+                 the title with 7 wins from 24 races, just <strong>29%</strong>, the least predictable season since 2012.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- THE FINALE: two layers.
+           .finale-stage  one screen tall and position: sticky, so the team radio card
+                          stays pinned in the middle of the screen.
+           .finish        the chequered flag. It comes next in the page and has a higher
+                          z-index, so as you keep scrolling it slides UP OVER the pinned
+                          card like a layer, until the flag fills the screen.
+         Both sit inside .finale, so the card stays pinned only until the flag has passed. -->
+    <div class="finale">
+      <div class="finale-stage">
+      <!-- Final team radio card (same component as the other radio cards) -->
+        <figure class="radio-panel radio-final">
+          <h3 class="radio-head">
+            <span class="rh-1">Team</span>
+            <span class="rh-2">Radio</span>
+          </h3>
+          <div class="wave" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+          <blockquote class="radio-quote">
+            <p>"That's the chequered flag. Same time next year?"</p>
+            <footer>Race engineer, end of season</footer>
+          </blockquote>
+        </figure>
+      </div>
+      <div class="chequer finish" aria-hidden="true"></div>
+    </div>
+
+  </main>
+
+  <footer class="footer">
+    <p>Data source: Jolpica F1 API (season champions and race wins, 1990 to 2025, and the 2023 race winners).</p>
+    <!-- Credit for the tyre artwork. Hidden until images/tyres/tyre.svg exists (script.js shows it). -->
+    <p id="tyreCredit" hidden>
+      Tyre illustration: <a href="https://commons.wikimedia.org/wiki/File:F1_tire_Pirelli_PZero_White.svg">MiniPictures</a>,
+      <a href="https://creativecommons.org/licenses/by-sa/4.0">CC BY-SA 4.0</a>, via Wikimedia Commons.
+    </p>
+  </footer>
+
+  <!--
+    GSAP (GreenSock Animation Platform) is an animation library.
+    We use it for: the page-load entrance, the jump-start shake,
+    the 0-to-19 count-up, the race boxes flipping in, and fade-ins on scroll.
+    ScrollTrigger is a GSAP add-on that starts an animation when you scroll to it.
+    If these files fail to load, the page still works; it just doesn't animate.
+  -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+
+  <!-- Chart.js 4.4.1: draws the decade bar chart in the Last Lap section onto a <canvas> -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+
+  <!-- Our own script goes last, so all the HTML above already exists when it runs -->
+  <script src="script.js"></script>
+</body>
+</html>

@@ -1,0 +1,53 @@
+{
+  "season": 2023,
+  "champion": "Max Verstappen",
+  "championCode": "VER",
+  "championTeam": "Red Bull Racing",
+  "drivers": {
+    "VER": {
+      "name": "Max Verstappen",
+      "team": "Red Bull Racing",
+      "colour": "#004DAA",
+      "ink": "#ffffff",
+      "photo": "images/drivers/VER.png"
+    },
+    "PER": {
+      "name": "Sergio Pérez",
+      "team": "Red Bull Racing",
+      "colour": "#8CAFD9",
+      "ink": "#15151e",
+      "photo": "images/drivers/PER.png"
+    },
+    "SAI": {
+      "name": "Carlos Sainz",
+      "team": "Ferrari",
+      "colour": "#F7A1AD",
+      "ink": "#15151e",
+      "photo": "images/drivers/SAI.png"
+    }
+  },
+  "races": [
+    {"round": 1, "name": "Bahrain Grand Prix", "code": "BHR", "winner": "Max Verstappen", "winnerCode": "VER"},
+    {"round": 2, "name": "Saudi Arabian Grand Prix", "code": "SAU", "winner": "Sergio Pérez", "winnerCode": "PER"},
+    {"round": 3, "name": "Australian Grand Prix", "code": "AUS", "winner": "Max Verstappen", "winnerCode": "VER"},
+    {"round": 4, "name": "Azerbaijan Grand Prix", "code": "AZE", "winner": "Sergio Pérez", "winnerCode": "PER"},
+    {"round": 5, "name": "Miami Grand Prix", "code": "MIA", "winner": "Max Verstappen", "winnerCode": "VER"},
+    {"round": 6, "name": "Monaco Grand Prix", "code": "MON", "winner": "Max Verstappen", "winnerCode": "VER"},
+    {"round": 7, "name": "Spanish Grand Prix", "code": "ESP", "winner": "Max Verstappen", "winnerCode": "VER"},
+    {"round": 8, "name": "Canadian Grand Prix", "code": "CAN", "winner": "Max Verstappen", "winnerCode": "VER"},
+    {"round": 9, "name": "Austrian Grand Prix", "code": "AUT", "winner": "Max Verstappen", "winnerCode": "VER"},
+    {"round": 10, "name": "British Grand Prix", "code": "GBR", "winner": "Max Verstappen", "winnerCode": "VER"},
+    {"round": 11, "name": "Hungarian Grand Prix", "code": "HUN", "winner": "Max Verstappen", "winnerCode": "VER"},
+    {"round": 12, "name": "Belgian Grand Prix", "code": "BEL", "winner": "Max Verstappen", "winnerCode": "VER"},
+    {"round": 13, "name": "Dutch Grand Prix", "code": "NED", "winner": "Max Verstappen", "winnerCode": "VER"},
+    {"round": 14, "name": "Italian Grand Prix", "code": "ITA", "winner": "Max Verstappen", "winnerCode": "VER"},
+    {"round": 15, "name": "Singapore Grand Prix", "code": "SGP", "winner": "Carlos Sainz", "winnerCode": "SAI"},
+    {"round": 16, "name": "Japanese Grand Prix", "code": "JPN", "winner": "Max Verstappen", "winnerCode": "VER"},
+    {"round": 17, "name": "Qatar Grand Prix", "code": "QAT", "winner": "Max Verstappen", "winnerCode": "VER"},
+    {"round": 18, "name": "United States Grand Prix", "code": "USA", "winner": "Max Verstappen", "winnerCode": "VER"},
+    {"round": 19, "name": "Mexico City Grand Prix", "code": "MEX", "winner": "Max Verstappen", "winnerCode": "VER"},
+    {"round": 20, "name": "São Paulo Grand Prix", "code": "BRA", "winner": "Max Verstappen", "winnerCode": "VER"},
+    {"round": 21, "name": "Las Vegas Grand Prix", "code": "LVG", "winner": "Max Verstappen", "winnerCode": "VER"},
+    {"round": 22, "name": "Abu Dhabi Grand Prix", "code": "ABU", "winner": "Max Verstappen", "winnerCode": "VER"}
+  ]
+}
